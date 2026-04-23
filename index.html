@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTP Certificate Monitor — XS3266372625</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg2: #161b27;
+    --bg3: #1e2535;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e8eaf0;
+    --text2: #8892a4;
+    --text3: #555e6e;
+    --green: #2ecc8f;
+    --green-bg: rgba(46,204,143,0.10);
+    --amber: #f0a500;
+    --amber-bg: rgba(240,165,0,0.10);
+    --red: #e05252;
+    --red-bg: rgba(224,82,82,0.10);
+    --blue: #4b8ef0;
+    --blue-bg: rgba(75,142,240,0.10);
+    --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    --sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: 24px 20px 48px;
+  }
+  .page { max-width: 900px; margin: 0 auto; }
+ 
+  /* HEADER */
+  .header { margin-bottom: 28px; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .issuer-tag { font-size: 11px; color: var(--text3); font-family: var(--mono); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 4px; }
+  .title { font-size: 20px; font-weight: 600; color: var(--text); letter-spacing: -0.3px; }
+  .isin-row { margin-top: 6px; font-size: 12px; color: var(--text3); font-family: var(--mono); display: flex; gap: 16px; flex-wrap: wrap; }
+  .isin-row span { color: var(--text2); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .live-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); font-family: var(--mono); background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; white-space: nowrap; }
+ 
+  /* DIVIDER */
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+ 
+  /* ERROR */
+  .error-box { background: var(--red-bg); border: 1px solid rgba(224,82,82,0.25); border-radius: 10px; padding: 12px 16px; font-size: 13px; color: var(--red); margin-bottom: 20px; display: none; }
+ 
+  /* METRICS GRID */
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-bottom: 16px; }
+ 
+  .metric {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+  .metric:hover { border-color: var(--border2); }
+  .metric-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .metric-value { font-size: 28px; font-weight: 700; font-family: var(--mono); line-height: 1; margin-bottom: 6px; }
+  .metric-sub { font-size: 11px; color: var(--text2); }
+  .metric-accent { position: absolute; top: 0; left: 0; right: 0; height: 2px; border-radius: 12px 12px 0 0; }
+ 
+  /* CARD */
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+  .card-title { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; }
+ 
+  /* GAUGE */
+  .gauge-track { height: 16px; background: var(--bg3); border-radius: 8px; position: relative; overflow: visible; margin: 10px 0 6px; }
+  .gauge-fill { height: 100%; border-radius: 8px; transition: width 1s cubic-bezier(0.4,0,0.2,1), background 0.5s; position: absolute; left: 0; top: 0; }
+  .gauge-pin { position: absolute; top: -5px; width: 3px; height: 26px; border-radius: 2px; }
+  .gauge-pin-label { position: absolute; top: 26px; font-size: 9px; font-family: var(--mono); transform: translateX(-50%); white-space: nowrap; }
+  .gauge-ends { display: flex; justify-content: space-between; font-size: 10px; color: var(--text3); font-family: var(--mono); margin-top: 26px; }
+ 
+  /* TABLE ROWS */
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .row:last-child { border-bottom: none; }
+  .row-key { color: var(--text2); }
+  .row-val { font-family: var(--mono); font-size: 12px; text-align: right; }
+  .row-next .row-key, .row-next .row-val { color: var(--green); font-weight: 600; }
+ 
+  /* COLORS */
+  .c-green { color: var(--green); }
+  .c-amber { color: var(--amber); }
+  .c-red { color: var(--red); }
+  .c-blue { color: var(--blue); }
+  .c-muted { color: var(--text2); }
+ 
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 600; font-family: var(--mono); }
+  .pill-green { background: var(--green-bg); color: var(--green); }
+  .pill-amber { background: var(--amber-bg); color: var(--amber); }
+  .pill-red { background: var(--red-bg); color: var(--red); }
+  .pill-blue { background: var(--blue-bg); color: var(--blue); }
+ 
+  /* BUTTONS */
+  .btn { background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px; color: var(--text2); font-size: 12px; padding: 7px 14px; cursor: pointer; font-family: var(--sans); transition: all 0.2s; }
+  .btn:hover { background: var(--bg2); border-color: var(--text3); color: var(--text); }
+  .btn:active { transform: scale(0.97); }
+ 
+  /* FOOTER */
+  .footer-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .footer-info { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+  .footer-info span { color: var(--text2); }
+ 
+  /* SPINNER */
+  .spin { display: inline-block; width: 10px; height: 10px; border: 1.5px solid var(--border2); border-top-color: var(--green); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+ 
+  /* COUPON TIMELINE */
+  .timeline { display: flex; flex-direction: column; gap: 0; }
+  .tl-item { display: flex; align-items: stretch; gap: 12px; }
+  .tl-line { display: flex; flex-direction: column; align-items: center; }
+  .tl-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border2); background: var(--bg3); flex-shrink: 0; margin-top: 3px; }
+  .tl-dot.active { background: var(--green); border-color: var(--green); }
+  .tl-dot.next { background: var(--amber); border-color: var(--amber); }
+  .tl-connector { width: 1px; flex: 1; background: var(--border); min-height: 12px; }
+  .tl-content { padding-bottom: 14px; flex: 1; }
+  .tl-date { font-size: 12px; font-family: var(--mono); color: var(--text2); }
+  .tl-desc { font-size: 11px; color: var(--text3); }
+ 
+  @media (max-width: 600px) {
+    .title { font-size: 16px; }
+    .metric-value { font-size: 22px; }
+    .grid-4 { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+ 
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <p class="issuer-tag">BNP Paribas Issuance B.V. · Garante BNP Paribas S.A.</p>
+        <h1 class="title">12Y 100% Protection Cash Collect<br>Solactive BTP 10Y Index</h1>
+        <div class="isin-row">
+          <span>ISIN: <span>XS3266372625</span></span>
+          <span>Scadenza: <span>26 feb 2038</span></span>
+          <span>SRI: <span>1/7</span></span>
+        </div>
+      </div>
+      <div class="live-badge">
+        <span class="status-dot" id="live-dot"></span>
+        <span id="live-label">Live</span>
+      </div>
+    </div>
+  </div>
+ 
+  <!-- ERROR -->
+  <div class="error-box" id="error-box"></div>
+ 
+  <!-- METRIC CARDS -->
+  <div class="grid-4">
+    <div class="metric" id="card-yield">
+      <div class="metric-accent" id="accent-yield" style="background: var(--blue);"></div>
+      <div class="metric-label">Rendimento BTP 10Y</div>
+      <div class="metric-value" id="val-yield" style="color: var(--blue);">—</div>
+      <div class="metric-sub" id="sub-yield">Caricamento...</div>
+    </div>
+    <div class="metric">
+      <div class="metric-accent" style="background: var(--amber);"></div>
+      <div class="metric-label">Barriera premio</div>
+      <div class="metric-value" style="color: var(--amber);">3.95%</div>
+      <div class="metric-sub" id="sub-barrier-prize">≤ 3.95% → coupon versato</div>
+    </div>
+    <div class="metric">
+      <div class="metric-accent" style="background: var(--red);"></div>
+      <div class="metric-label">Barriera rimborso</div>
+      <div class="metric-value" style="color: var(--red);">3.10%</div>
+      <div class="metric-sub" id="sub-barrier-redeem">≤ 3.10% → rimborso anticipato</div>
+    </div>
+    <div class="metric">
+      <div class="metric-accent" id="accent-coupon" style="background: var(--text3);"></div>
+      <div class="metric-label">Stato coupon</div>
+      <div class="metric-value" id="val-coupon" style="font-size:16px; padding-top:6px;">—</div>
+      <div class="metric-sub" id="sub-coupon">Prossimo: 26 feb 2027</div>
+    </div>
+  </div>
+ 
+  <!-- GAUGE -->
+  <div class="card">
+    <div class="card-title">Rendimento BTP 10Y vs barriere</div>
+    <div style="position: relative; padding-bottom: 40px;">
+      <div class="gauge-track">
+        <div class="gauge-fill" id="gauge-fill" style="width:0%; background: var(--blue);"></div>
+        <!-- Barrier: rimborso 3.10% = 3.10/7.5 * 100 = 41.33% -->
+        <div class="gauge-pin" id="pin-redeem" style="left: 41.33%; background: var(--red);">
+          <div class="gauge-pin-label" style="color: var(--red);">3.10%<br>Rimborso</div>
+        </div>
+        <!-- Barrier: premio 3.95% = 3.95/7.5 * 100 = 52.67% -->
+        <div class="gauge-pin" id="pin-prize" style="left: 52.67%; background: var(--amber);">
+          <div class="gauge-pin-label" style="color: var(--amber);">3.95%<br>Premio</div>
+        </div>
+        <!-- Current yield pin -->
+        <div class="gauge-pin" id="pin-yield" style="left: 0%; background: var(--green); display:none;">
+          <div class="gauge-pin-label" id="pin-yield-label" style="color: var(--green);">—</div>
+        </div>
+      </div>
+      <div class="gauge-ends">
+        <span>0%</span>
+        <span>1%</span>
+        <span>2%</span>
+        <span>3%</span>
+        <span>4%</span>
+        <span>5%</span>
+        <span>6%</span>
+        <span>7.5%</span>
+      </div>
+    </div>
+    <div style="display:flex; gap:16px; flex-wrap: wrap; margin-top:4px;">
+      <span style="font-size:11px; color:var(--text2);">
+        <span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:var(--red); margin-right:5px; vertical-align:middle;"></span>Rimborso anticipato
+      </span>
+      <span style="font-size:11px; color:var(--text2);">
+        <span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:var(--amber); margin-right:5px; vertical-align:middle;"></span>Premio coupon
+      </span>
+      <span style="font-size:11px; color:var(--text2);">
+        <span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:var(--green); margin-right:5px; vertical-align:middle;"></span>Rendimento attuale
+      </span>
+    </div>
+  </div>
+ 
+  <!-- TWO COLUMNS -->
+  <div class="grid-2">
+ 
+    <!-- POSIZIONE -->
+    <div class="card">
+      <div class="card-title">La tua posizione</div>
+      <div class="row">
+        <span class="row-key">Quantità</span>
+        <span class="row-val">109 certificati</span>
+      </div>
+      <div class="row">
+        <span class="row-key">Prezzo d'acquisto</span>
+        <span class="row-val">94.69 EUR/cert</span>
+      </div>
+      <div class="row">
+        <span class="row-key">Capitale investito</span>
+        <span class="row-val">10,321.21 EUR</span>
+      </div>
+      <div class="row">
+        <span class="row-key">Valore nominale</span>
+        <span class="row-val">10,900.00 EUR</span>
+      </div>
+      <div class="row">
+        <span class="row-key">Margine vs acquisto</span>
+        <span class="row-val c-green">+578.79 EUR (+5.61%)</span>
+      </div>
+      <div class="row" style="border-top: 1px solid var(--border2); margin-top:4px; padding-top: 12px;">
+        <span class="row-key">Premio annuo (se attivo)</span>
+        <span class="row-val c-green">822.95 EUR</span>
+      </div>
+      <div class="row">
+        <span class="row-key">Yield effettivo su acquisto</span>
+        <span class="row-val c-green">7.97% / anno</span>
+      </div>
+      <div class="row">
+        <span class="row-key">Premio/cert/anno</span>
+        <span class="row-val">EUR 7.55</span>
+      </div>
+    </div>
+ 
+    <!-- DATE -->
+    <div class="card">
+      <div class="card-title">Date di valutazione e pagamento</div>
+      <div class="timeline">
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot next"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date c-amber">★ 17 feb 2027 → pag. 26 feb 2027</div>
+            <div class="tl-desc">Prima valutazione — premio + eventuale rimborso</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">17 feb 2028 → pag. 28 feb 2028</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">15 feb 2029 → pag. 26 feb 2029</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">15 feb 2030 → pag. 26 feb 2030</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">17 feb 2031 → pag. 26 feb 2031</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">17 feb 2032 → pag. 26 feb 2032</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">17 feb 2033 → pag. 28 feb 2033</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">16 feb 2034 → pag. 27 feb 2034</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">15 feb 2035 → pag. 26 feb 2035</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">15 feb 2036 → pag. 26 feb 2036</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot"></div><div class="tl-connector"></div></div>
+          <div class="tl-content">
+            <div class="tl-date">17 feb 2037 → pag. 26 feb 2037</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-line"><div class="tl-dot active"></div></div>
+          <div class="tl-content">
+            <div class="tl-date c-green">17 feb 2038 → SCADENZA 26 feb 2038</div>
+            <div class="tl-desc">Rimborso 100% nominale + ultimo premio</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+ 
+  <!-- BOTTOM CARD -->
+  <div class="card">
+    <div class="card-title">Come funziona il rimborso</div>
+    <div class="row">
+      <span class="row-key">Premio condizionato</span>
+      <span class="row-val">7.55% (EUR 7.55/cert) se yield ≤ 3.95% alla data di valutazione</span>
+    </div>
+    <div class="row">
+      <span class="row-key">Premi accumulati</span>
+      <span class="row-val">I premi non versati si accumulano e vengono pagati alla prima data utile</span>
+    </div>
+    <div class="row">
+      <span class="row-key">Rimborso anticipato</span>
+      <span class="row-val">100% nominale + premio corrente se yield ≤ 3.10%</span>
+    </div>
+    <div class="row">
+      <span class="row-key">Protezione capitale</span>
+      <span class="row-val">100% del nominale garantito a scadenza (26 feb 2038)</span>
+    </div>
+    <div class="row">
+      <span class="row-key">Rischio emittente</span>
+      <span class="row-val">SRI 1/7 — BNP Paribas S.A. come garante</span>
+    </div>
+  </div>
+ 
+  <!-- FOOTER -->
+  <div class="footer-row">
+    <div class="footer-info">Fonte dati: Yahoo Finance (BTP Italy 10Y) · Aggiornamento ogni <span>10 min</span> · <span id="last-update">—</span></div>
+    <button class="btn" onclick="fetchYield()">⟳ Aggiorna ora</button>
+  </div>
+ 
+</div>
+<script>
+const BARRIER_PRIZE  = 3.95;
+const BARRIER_REDEEM = 3.10;
+const GAUGE_MAX      = 7.5;
+
+// Lista di proxy aggiornata
+const proxyList = [
+    url => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}&t=${Date.now()}`,
+    url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+    url => `https://corsproxy.io/?${encodeURIComponent(url)}`
+];
+
+async function fetchYield() {
+    const liveLabel = document.getElementById('live-label');
+    const liveDot = document.getElementById('live-dot');
+    const errorBox = document.getElementById('error-box');
+    
+    liveLabel.innerHTML = '<span class="spin"></span>';
+    liveDot.style.background = 'var(--amber)';
+
+    let yieldFound = null;
+
+    for (let getProxyUrl of proxyList) {
+        try {
+            const target = `https://query1.finance.yahoo.com/v8/finance/chart/ITALY10YT=RR?interval=1m&range=1d`;
+            const response = await fetch(getProxyUrl(target));
+            if (!response.ok) continue;
+
+            const rawData = await response.json();
+            // Gestione flessibile della risposta (AllOrigins vs altri)
+            const data = typeof rawData.contents === 'string' ? JSON.parse(rawData.contents) : rawData;
+            
+            // "Safe Navigation" per evitare l'errore 'reading 0 of null'
+            yieldFound = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
+            
+            if (yieldFound) break; // Trovato! Esci dal ciclo dei proxy
+        } catch (e) {
+            console.warn("Proxy fallito o risposta malformata");
+        }
+    }
+
+    if (yieldFound) {
+        updateUI(parseFloat(yieldFound));
+        errorBox.style.display = 'none';
+    } else {
+        // Se arriviamo qui, il firewall ha bloccato tutto o Yahoo è offline
+        liveLabel.textContent = 'Verifica Rete';
+        liveDot.style.background = 'var(--red)';
+        errorBox.style.display = 'block';
+        errorBox.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span>⚠️ Firewall Horsa blocca i dati automatici.</span>
+                <button onclick="manualUpdate()" style="background:var(--bg3); color:var(--text); border:1px solid var(--border2); padding:4px 10px; border-radius:4px; cursor:pointer;">Aggiorna Manuale</button>
+            </div>
+        `;
+    }
+}
+
+function manualUpdate() {
+    const val = prompt("Inserisci Rendimento BTP 10Y attuale (es: 3.85):");
+    if (val && !isNaN(parseFloat(val))) {
+        updateUI(parseFloat(val.replace(',', '.')));
+    }
+}
+
+function pct(y) { return Math.min(100, Math.max(0, (y / GAUGE_MAX) * 100)).toFixed(2) + '%'; }
+
+function updateUI(yieldVal) {
+    const v = document.getElementById('val-yield');
+    v.textContent = yieldVal.toFixed(2) + '%';
+
+    // Aggiorna Gauge
+    document.getElementById('pin-yield').style.left = pct(yieldVal);
+    document.getElementById('pin-yield').style.display = 'block';
+    document.getElementById('pin-yield-label').textContent = yieldVal.toFixed(2) + '%';
+    document.getElementById('gauge-fill').style.width = pct(yieldVal);
+
+    // Stato Coupon/Rimborso
+    const cv = document.getElementById('val-coupon');
+    const ac = document.getElementById('accent-coupon');
+
+    if (yieldVal <= BARRIER_REDEEM) {
+        v.style.color = 'var(--red)';
+        cv.innerHTML = '<span class="pill pill-red">RIMBORSO ATTIVO</span>';
+        ac.style.background = 'var(--red)';
+    } else if (yieldVal <= BARRIER_PRIZE) {
+        v.style.color = 'var(--green)';
+        cv.innerHTML = '<span class="pill pill-green">COUPON ATTIVO</span>';
+        ac.style.background = 'var(--green)';
+    } else {
+        v.style.color = 'var(--amber)';
+        cv.innerHTML = '<span class="pill pill-amber">NON ATTIVO</span>';
+        ac.style.background = 'var(--amber)';
+    }
+
+    document.getElementById('last-update').textContent = new Date().toLocaleTimeString('it-IT');
+    document.getElementById('live-label').textContent = 'Live';
+    document.getElementById('live-dot').style.background = 'var(--green)';
+}
+
+fetchYield();
+setInterval(fetchYield, 600000);
+</script>
+</body>
+</html>
